@@ -11,7 +11,6 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import io.ustun.ccid.CcidReaders
 import io.ustun.ccid.UsbCcidTransport
-import io.ustun.ccid.use
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +28,8 @@ class TunelServicio : Service() {
     private var trabajo: Job? = null
     private var despierto: PowerManager.WakeLock? = null
 
+    @Volatile private var transporte: UsbCcidTransport? = null
+
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
@@ -40,52 +41,90 @@ class TunelServicio : Service() {
         notificacion()
         val pm = getSystemService(PowerManager::class.java)
         despierto = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tunelpos:cpu").also { it.acquire() }
-        trabajo = alcance.launch { ciclo() }
+        trabajo = alcance.launch {
+            launch { hiloLector() }
+            tunel()
+        }
     }
 
-    private suspend fun ciclo() {
+    private suspend fun tunel() {
         val prefs = Preferencias(this)
-        val readers = CcidReaders(this)
         while (alcance.isActive) {
-            var transporte: UsbCcidTransport? = null
+            val cli = ClienteTunel(prefs.host, prefs.puerto, prefs.clave, prefs.token) { apdu ->
+                val t = esperarTransporte(4000) ?: throw IllegalStateException("sin tarjeta")
+                t.transmit(apdu)
+            }
+            cliente = cli
             try {
-                val dev = elegir(readers.attached())
-                if (dev == null) {
-                    Estado.log("sin lector CCID")
-                    delay(2000)
-                    continue
-                }
-                if (!readers.requestPermission(dev)) {
-                    Estado.log("permiso USB denegado")
-                    delay(3000)
-                    continue
-                }
-                transporte = readers.open(dev)
-                Estado.log("lector abierto")
-                if (!transporte.cardPresent()) {
-                    Estado.log("sin tarjeta en el lector")
-                    delay(1500)
-                    continue
-                }
-                transporte.use { tarjeta ->
-                    val atr = try { tarjeta.atr().aHex() } catch (e: Exception) { "sin ATR" }
-                    Estado.log("ATR $atr")
-                    val cli = ClienteTunel(prefs.host, prefs.puerto, prefs.clave, prefs.token) { apdu ->
-                        tarjeta.transmit(apdu)
-                    }
-                    cliente = cli
-                    cli.correr()
-                }
+                cli.correr()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Estado.log("servicio: ${e.message}")
-                delay(2000)
-            } finally {
-                cliente = null
-                try { transporte?.close() } catch (_: Exception) {}
+                Estado.log("cliente: ${e.message}")
+            }
+            cliente = null
+            if (alcance.isActive) delay(300)
+        }
+    }
+
+    private suspend fun esperarTransporte(ms: Long): UsbCcidTransport? {
+        val fin = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < fin) {
+            transporte?.let { return it }
+            delay(40)
+        }
+        return null
+    }
+
+    private suspend fun hiloLector() {
+        val readers = CcidReaders(this)
+        while (alcance.isActive) {
+            try {
+                val actual = transporte
+                if (actual != null) {
+                    if (!actual.cardPresent()) {
+                        cerrar()
+                    } else {
+                        delay(250)
+                    }
+                    continue
+                }
+                val dev = elegir(readers.attached())
+                if (dev == null) {
+                    delay(700)
+                    continue
+                }
+                if (!readers.hasPermission(dev)) {
+                    if (!readers.requestPermission(dev)) {
+                        delay(1500)
+                        continue
+                    }
+                }
+                val nuevo = readers.open(dev)
+                if (!nuevo.cardPresent()) {
+                    try { nuevo.close() } catch (_: Exception) {}
+                    delay(350)
+                    continue
+                }
+                nuevo.begin()
+                transporte = nuevo
+                Estado.log("tarjeta lista")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Estado.log("lector: ${e.message}")
+                cerrar()
+                delay(700)
             }
         }
+    }
+
+    private fun cerrar() {
+        val t = transporte ?: return
+        transporte = null
+        try { t.end() } catch (_: Exception) {}
+        try { t.close() } catch (_: Exception) {}
+        Estado.log("tarjeta fuera")
     }
 
     private fun elegir(lista: List<UsbDevice>): UsbDevice? {
@@ -112,6 +151,7 @@ class TunelServicio : Service() {
 
     override fun onDestroy() {
         cliente?.detener()
+        cerrar()
         trabajo?.cancel()
         alcance.cancel()
         try { despierto?.release() } catch (_: Exception) {}
