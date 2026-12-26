@@ -17,8 +17,39 @@ jobs:
       - name: libreria ccid
         run: |
           git clone --depth 1 https://github.com/ustun-imza/ccid-android ccid-android
-          sed -i 's/compileSdk = 37/compileSdk = 36/' ccid-android/ccid/build.gradle.kts
-          sed -i 's/^agp = .*/agp = "8.9.1"/' ccid-android/gradle/libs.versions.toml
+          cat > ccid-android/ccid/build.gradle.kts <<'KTS'
+          import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+          plugins {
+              id("com.android.library") version "8.9.1"
+              id("org.jetbrains.kotlin.android") version "2.1.0"
+          }
+
+          group = "io.ustun"
+          version = "0.1.0"
+
+          android {
+              namespace = "io.ustun.ccid"
+              compileSdk = 36
+
+              defaultConfig {
+                  minSdk = 21
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+
+          kotlin {
+              compilerOptions { jvmTarget = JvmTarget.JVM_17 }
+          }
+
+          dependencies {
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+          }
+          KTS
 
       - uses: actions/setup-java@v5
         with:
@@ -33,13 +64,11 @@ jobs:
           if [ ! -x "$SM" ]; then SM="$SDK/tools/bin/sdkmanager"; fi
           if [ ! -x "$SM" ]; then SM=$(command -v sdkmanager || true); fi
           if [ -z "$SM" ] || [ ! -x "$SM" ]; then
-            echo "sin sdkmanager, instalando command-line tools"
             curl -sSLo /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
             unzip -q /tmp/clt.zip -d /tmp/clt
             SM=/tmp/clt/cmdline-tools/bin/sdkmanager
             SDK=/tmp/sdk
           fi
-          echo "sdkmanager=$SM"
           yes | "$SM" --sdk_root="$SDK" --licenses > /dev/null || true
           "$SM" --sdk_root="$SDK" "platforms;android-36" "build-tools;35.0.0"
           echo "ANDROID_SDK_ROOT=$SDK" >> $GITHUB_ENV
