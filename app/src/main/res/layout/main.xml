@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <EditText android:id="@+id/host" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:hint="servidor" android:textSize="13sp" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <EditText android:id="@+id/puerto" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:hint="puerto"
+            android:inputType="number" android:textSize="13sp" />
+        <EditText android:id="@+id/clave" android:layout_width="0dp" android:layout_weight="2"
+            android:layout_height="wrap_content" android:hint="clave" android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <Button android:id="@+id/arrancar" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="Conectar" />
+        <Button android:id="@+id/parar" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="Parar" />
+    </LinearLayout>
+
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Picos en línea (toca para elegir)" android:textSize="12sp" android:paddingTop="6dp" />
+
+    <ListView android:id="@+id/lista" android:layout_width="match_parent"
+        android:layout_height="120dp" />
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:paddingTop="6dp">
+        <TextView android:id="@+id/log" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="10sp"
+            android:typeface="monospace" />
+    </ScrollView>
+</LinearLayout>
