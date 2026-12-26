@@ -10,13 +10,14 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import io.ustun.ccid.CcidReaders
+import io.ustun.ccid.UsbCcidTransport
 import io.ustun.ccid.use
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class TunelServicio : Service() {
@@ -43,8 +44,8 @@ class TunelServicio : Service() {
     private suspend fun ciclo() {
         val prefs = Preferencias(this)
         val readers = CcidReaders(this)
-        while (isActive) {
-            var transporte: io.ustun.ccid.UsbCcidTransport? = null
+        while (alcance.isActive) {
+            var transporte: UsbCcidTransport? = null
             try {
                 val dev = elegir(readers.attached())
                 if (dev == null) {
