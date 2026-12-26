@@ -25,7 +25,7 @@ class ClienteTunel(
                 s = Socket()
                 s.tcpNoDelay = true
                 s.keepAlive = true
-                s.connect(InetSocketAddress(host, puerto), 10000)
+                s.connect(InetSocketAddress(host, puerto), 8000)
                 socket = s
                 val salida = s.getOutputStream()
                 val entrada = BufferedReader(InputStreamReader(s.getInputStream()))
@@ -55,14 +55,18 @@ class ClienteTunel(
                         break
                     }
                     if (!linea.startsWith(">A")) continue
-                    val apdu = linea.substring(2).trim().aBytes()
+                    val hex = linea.substring(2).trim()
+                    Estado.log(">> $hex")
+                    val apdu = hex.aBytes()
                     val respuesta = try {
                         transmitir(apdu)
                     } catch (e: Exception) {
                         Estado.log("tarjeta: ${e.message}")
                         byteArrayOf(0x6F, 0x00)
                     }
-                    mandar(respuesta.aHex())
+                    val texto = respuesta.aHex()
+                    Estado.log("<< $texto")
+                    mandar(texto)
                 }
             } catch (e: Exception) {
                 Estado.log("cliente: ${e.message}")
@@ -70,7 +74,7 @@ class ClienteTunel(
                 try { s?.close() } catch (_: Exception) {}
                 socket = null
             }
-            if (activo) delay(1200)
+            if (activo) delay(400)
         }
     }
 
