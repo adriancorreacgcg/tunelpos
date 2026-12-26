@@ -1,6 +1,5 @@
 [versions]
 agp = "9.3.2"
-kotlin = "2.2.20"
 coroutines = "1.11.0"
 
 [libraries]
@@ -8,4 +7,3 @@ kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
