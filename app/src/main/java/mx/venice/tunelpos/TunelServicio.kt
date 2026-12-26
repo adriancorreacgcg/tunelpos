@@ -29,6 +29,7 @@ class TunelServicio : Service() {
     private var despierto: PowerManager.WakeLock? = null
 
     @Volatile private var transporte: UsbCcidTransport? = null
+    @Volatile private var ultimoUso = 0L
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -52,6 +53,13 @@ class TunelServicio : Service() {
         while (alcance.isActive) {
             val cli = ClienteTunel(prefs.host, prefs.puerto, prefs.clave, prefs.token) { apdu ->
                 val t = esperarTransporte(4000) ?: throw IllegalStateException("sin tarjeta")
+                val pausa = System.currentTimeMillis() - ultimoUso
+                if (pausa > 2000) {
+                    try { t.end() } catch (_: Exception) {}
+                    try { t.begin() } catch (_: Exception) {}
+                    Estado.log("tarjeta reiniciada")
+                }
+                ultimoUso = System.currentTimeMillis()
                 t.transmit(apdu)
             }
             cliente = cli
@@ -108,6 +116,7 @@ class TunelServicio : Service() {
                 }
                 nuevo.begin()
                 transporte = nuevo
+                ultimoUso = 0L
                 Estado.log("tarjeta lista")
             } catch (e: CancellationException) {
                 throw e
