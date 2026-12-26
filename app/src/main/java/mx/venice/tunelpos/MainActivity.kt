@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -43,8 +45,7 @@ class MainActivity : AppCompatActivity() {
             val token = texto.substringBefore("  (")
             prefs.token = token
             Estado.log("elegida: ${prefs.nombreDe(token)}")
-            stopService(Intent(this, TunelServicio::class.java))
-            ContextCompat.startForegroundService(this, Intent(this, TunelServicio::class.java))
+            reiniciar()
         }
 
         findViewById<Button>(R.id.arrancar).setOnClickListener {
@@ -52,7 +53,7 @@ class MainActivity : AppCompatActivity() {
             prefs.puerto = puerto.text.toString().trim().toIntOrNull() ?: 44301
             prefs.clave = clave.text.toString().trim()
             pedirPermiso()
-            ContextCompat.startForegroundService(this, Intent(this, TunelServicio::class.java))
+            arrancar()
         }
 
         findViewById<Button>(R.id.parar).setOnClickListener {
@@ -69,6 +70,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
         Estado.historial().forEach { log.append(it + "\n") }
+    }
+
+    private fun arrancar() {
+        ContextCompat.startForegroundService(this, Intent(this, TunelServicio::class.java))
+    }
+
+    private fun reiniciar() {
+        stopService(Intent(this, TunelServicio::class.java))
+        Handler(Looper.getMainLooper()).postDelayed({ arrancar() }, 300)
     }
 
     private fun pedirPermiso() {
