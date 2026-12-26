@@ -17,44 +17,13 @@ jobs:
       - name: libreria ccid
         run: |
           git clone --depth 1 https://github.com/ustun-imza/ccid-android ccid-android
-          cat > ccid-android/ccid/build.gradle.kts <<'KTS'
-          import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
-          plugins {
-              id("com.android.library") version "8.9.1"
-              id("org.jetbrains.kotlin.android") version "2.1.0"
-          }
-
-          group = "io.ustun"
-          version = "0.1.0"
-
-          android {
-              namespace = "io.ustun.ccid"
-              compileSdk = 36
-
-              defaultConfig {
-                  minSdk = 21
-              }
-
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-          }
-
-          kotlin {
-              compilerOptions { jvmTarget = JvmTarget.JVM_17 }
-          }
-
-          dependencies {
-              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-          }
-          KTS
+          sed -i 's/compileSdk = 37/compileSdk = 36/' ccid-android/ccid/build.gradle.kts
+          head -5 ccid-android/ccid/build.gradle.kts
 
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: sdk
         run: |
@@ -76,7 +45,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.11.1'
+          gradle-version: '9.7.1'
 
       - name: build
         run: |
@@ -97,11 +66,13 @@ jobs:
         if: failure()
         run: |
           mkdir -p logs
-          cp build.log logs/ultimo.log 2>/dev/null || echo 'sin build.log' > logs/ultimo.log
+          date -u > logs/ultimo.log
+          echo '--- build.log ---' >> logs/ultimo.log
+          cat build.log >> logs/ultimo.log 2>/dev/null || true
           git config user.name ci
           git config user.email ci@local
           git add logs
-          git commit -m "log del build fallido" || true
+          git commit --allow-empty -m "log del build fallido" || true
           git push || true
 
       - uses: actions/upload-artifact@v4
