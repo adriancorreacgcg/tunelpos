@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import io.ustun.ccid.CcidReaders
+import io.ustun.ccid.use
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,6 +44,7 @@ class TunelServicio : Service() {
         val prefs = Preferencias(this)
         val readers = CcidReaders(this)
         while (isActive) {
+            var transporte: io.ustun.ccid.UsbCcidTransport? = null
             try {
                 val dev = elegir(readers.attached())
                 if (dev == null) {
@@ -55,13 +57,14 @@ class TunelServicio : Service() {
                     delay(3000)
                     continue
                 }
-                readers.open(dev).use { tarjeta ->
-                    Estado.log("lector abierto")
-                    if (!tarjeta.cardPresent()) {
-                        Estado.log("sin tarjeta en el lector")
-                        delay(1500)
-                        return@use
-                    }
+                transporte = readers.open(dev)
+                Estado.log("lector abierto")
+                if (!transporte.cardPresent()) {
+                    Estado.log("sin tarjeta en el lector")
+                    delay(1500)
+                    continue
+                }
+                transporte.use { tarjeta ->
                     val cli = ClienteTunel(prefs.host, prefs.puerto, prefs.clave, prefs.token) { apdu ->
                         tarjeta.transmit(apdu)
                     }
@@ -73,6 +76,7 @@ class TunelServicio : Service() {
                 delay(2000)
             } finally {
                 cliente = null
+                try { transporte?.close() } catch (_: Exception) {}
             }
         }
     }
