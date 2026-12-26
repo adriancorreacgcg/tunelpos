@@ -13,7 +13,7 @@ class ClienteTunel(
     private val puerto: Int,
     private val clave: String,
     private val tokenFijo: String?,
-    private val transmitir: (ByteArray) -> ByteArray,
+    private val transmitir: suspend (ByteArray) -> ByteArray,
 ) {
     @Volatile private var activo = true
     @Volatile private var socket: Socket? = null
