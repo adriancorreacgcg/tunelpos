@@ -9,17 +9,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: git clone --depth 1 https://github.com/ustun-imza/ccid-android ccid-android
+
+      - name: libreria ccid
+        run: |
+          git clone --depth 1 https://github.com/ustun-imza/ccid-android ccid-android
+          sed -i 's/compileSdk = 37/compileSdk = 36/' ccid-android/ccid/build.gradle.kts
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager "platforms;android-37"
+
+      - name: sdk
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SM" ]; then SM=$(command -v sdkmanager); fi
+          yes | "$SM" --licenses > /dev/null || true
+          "$SM" "platforms;android-36"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.7.1'
+
       - run: gradle --no-daemon assembleDebug
+
       - uses: actions/upload-artifact@v4
         with:
           name: apk
