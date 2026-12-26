@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import io.ustun.ccid.CcidReaders
 import io.ustun.ccid.UsbCcidTransport
 import io.ustun.ccid.use
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,12 +68,16 @@ class TunelServicio : Service() {
                     continue
                 }
                 transporte.use { tarjeta ->
+                    val atr = try { tarjeta.atr().aHex() } catch (e: Exception) { "sin ATR" }
+                    Estado.log("ATR $atr")
                     val cli = ClienteTunel(prefs.host, prefs.puerto, prefs.clave, prefs.token) { apdu ->
                         tarjeta.transmit(apdu)
                     }
                     cliente = cli
                     cli.correr()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Estado.log("servicio: ${e.message}")
                 delay(2000)
