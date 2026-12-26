@@ -2,11 +2,15 @@ name: apk
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'logs/**'
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -24,10 +28,22 @@ jobs:
       - name: sdk
         run: |
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then SDK=/usr/local/lib/android/sdk; fi
           SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SM" ]; then SM=$(command -v sdkmanager); fi
-          yes | "$SM" --licenses > /dev/null || true
-          "$SM" "platforms;android-36" "build-tools;35.0.0"
+          if [ ! -x "$SM" ]; then SM="$SDK/tools/bin/sdkmanager"; fi
+          if [ ! -x "$SM" ]; then SM=$(command -v sdkmanager || true); fi
+          if [ -z "$SM" ] || [ ! -x "$SM" ]; then
+            echo "sin sdkmanager, instalando command-line tools"
+            curl -sSLo /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -q /tmp/clt.zip -d /tmp/clt
+            SM=/tmp/clt/cmdline-tools/bin/sdkmanager
+            SDK=/tmp/sdk
+          fi
+          echo "sdkmanager=$SM"
+          yes | "$SM" --sdk_root="$SDK" --licenses > /dev/null || true
+          "$SM" --sdk_root="$SDK" "platforms;android-36" "build-tools;35.0.0"
+          echo "ANDROID_SDK_ROOT=$SDK" >> $GITHUB_ENV
+          echo "ANDROID_HOME=$SDK" >> $GITHUB_ENV
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -44,9 +60,20 @@ jobs:
           {
             echo '### resultado'
             echo '```'
-            tail -c 5000 build.log || true
+            tail -c 5000 build.log 2>/dev/null || echo 'sin log'
             echo '```'
           } >> $GITHUB_STEP_SUMMARY
+
+      - name: publicar log
+        if: failure()
+        run: |
+          mkdir -p logs
+          cp build.log logs/ultimo.log 2>/dev/null || echo 'sin build.log' > logs/ultimo.log
+          git config user.name ci
+          git config user.email ci@local
+          git add logs
+          git commit -m "log del build fallido" || true
+          git push || true
 
       - uses: actions/upload-artifact@v4
         if: success()
