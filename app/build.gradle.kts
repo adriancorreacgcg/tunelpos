@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "mx.venice.tunelpos"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "mx.venice.tunelpos"
