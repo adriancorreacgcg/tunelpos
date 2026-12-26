@@ -20,6 +20,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : AppCompatActivity() {
 
@@ -33,6 +35,12 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(s)
         setContentView(R.layout.main)
         prefs = Preferencias(this)
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.raiz)) { v, insets ->
+            val barras = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(24, barras.top + 12, 24, barras.bottom + 12)
+            insets
+        }
 
         val lista = findViewById<ListView>(R.id.lista)
         log = findViewById(R.id.log)
@@ -66,12 +74,12 @@ class MainActivity : AppCompatActivity() {
                 scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
             }
         }
-        Estado.escuchaTokens = { lista2 ->
+        Estado.escuchaTokens = { nueva ->
             runOnUiThread {
                 tokens.clear()
-                tokens.addAll(lista2)
+                tokens.addAll(nueva)
                 adapter.clear()
-                lista2.forEach { adapter.add(prefs.nombreDe(it)) }
+                nueva.forEach { adapter.add(prefs.nombreDe(it)) }
                 adapter.notifyDataSetChanged()
             }
         }
