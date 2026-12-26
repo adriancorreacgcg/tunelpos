@@ -15,10 +15,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: libreria ccid
-        run: |
-          git clone --depth 1 https://github.com/ustun-imza/ccid-android ccid-android
-          sed -i 's/compileSdk = 37/compileSdk = 36/' ccid-android/ccid/build.gradle.kts
-          head -5 ccid-android/ccid/build.gradle.kts
+        run: git clone --depth 1 https://github.com/ustun-imza/ccid-android ccid-android
 
       - uses: actions/setup-java@v5
         with:
@@ -39,7 +36,7 @@ jobs:
             SDK=/tmp/sdk
           fi
           yes | "$SM" --sdk_root="$SDK" --licenses > /dev/null || true
-          "$SM" --sdk_root="$SDK" "platforms;android-36" "build-tools;35.0.0"
+          "$SM" --sdk_root="$SDK" "platforms;android-37" "build-tools;36.0.0"
           echo "ANDROID_SDK_ROOT=$SDK" >> $GITHUB_ENV
           echo "ANDROID_HOME=$SDK" >> $GITHUB_ENV
 
@@ -73,7 +70,13 @@ jobs:
           git config user.email ci@local
           git add logs
           git commit --allow-empty -m "log del build fallido" || true
-          git push || true
+          git push origin HEAD:main || true
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: log
+          path: build.log
 
       - uses: actions/upload-artifact@v4
         if: success()
