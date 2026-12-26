@@ -1,6 +1,5 @@
 package mx.venice.tunelpos
 
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -9,6 +8,7 @@ import android.hardware.usb.UsbDevice
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import androidx.core.app.NotificationCompat
 import io.ustun.ccid.CcidReaders
 import io.ustun.ccid.UsbCcidTransport
 import io.ustun.ccid.use
@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class TunelServicio : Service() {
@@ -95,7 +96,7 @@ class TunelServicio : Service() {
             getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(NotificationChannel(canal, "Túnel", NotificationManager.IMPORTANCE_LOW))
         }
-        val n = Notification.Builder(this, canal)
+        val n = NotificationCompat.Builder(this, canal)
             .setContentTitle("Túnel activo")
             .setContentText("Puenteando la tarjeta al POS")
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
