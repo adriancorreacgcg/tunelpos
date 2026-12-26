@@ -14,11 +14,12 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/ustun-imza/ccid-android ccid-android
           sed -i 's/compileSdk = 37/compileSdk = 36/' ccid-android/ccid/build.gradle.kts
+          sed -i 's/^agp = .*/agp = "8.9.1"/' ccid-android/gradle/libs.versions.toml
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
 
       - name: sdk
         run: |
@@ -26,15 +27,29 @@ jobs:
           SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SM" ]; then SM=$(command -v sdkmanager); fi
           yes | "$SM" --licenses > /dev/null || true
-          "$SM" "platforms;android-36"
+          "$SM" "platforms;android-36" "build-tools;35.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.7.1'
+          gradle-version: '8.11.1'
 
-      - run: gradle --no-daemon assembleDebug
+      - name: build
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleDebug --stacktrace 2>&1 | tee build.log
+
+      - name: resumen
+        if: always()
+        run: |
+          {
+            echo '### resultado'
+            echo '```'
+            tail -c 5000 build.log || true
+            echo '```'
+          } >> $GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: apk
           path: app/build/outputs/apk/debug/*.apk
