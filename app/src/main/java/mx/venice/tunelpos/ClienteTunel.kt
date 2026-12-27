@@ -62,6 +62,7 @@ class ClienteTunel(
                         transmitir(apdu)
                     } catch (e: Exception) {
                         Estado.log("tarjeta: ${e.message}")
+                        Estado.resultado(false, "Tiempo de espera")
                         byteArrayOf(0x6F, 0x00)
                     }
                     val ordenado = if (crudo.size >= 2) {
