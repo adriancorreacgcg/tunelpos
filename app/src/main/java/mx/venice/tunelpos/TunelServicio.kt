@@ -63,7 +63,9 @@ class TunelServicio : Service() {
                 }
                 ultimoUso = System.currentTimeMillis()
                 delay(10)
-                transmitirProtocolo(t, apdu)
+                val r = transmitirProtocolo(t, apdu)
+                revisar(apdu, r)
+                r
             }
             cliente = cli
             try {
@@ -75,6 +77,28 @@ class TunelServicio : Service() {
             }
             cliente = null
             if (alcance.isActive) delay(300)
+        }
+    }
+
+    private fun revisar(apdu: ByteArray, resp: ByteArray) {
+        if (apdu.size < 2 || resp.size < 2) return
+        val ins = apdu[1].toInt() and 0xFF
+        val sw1 = resp[resp.size - 2].toInt() and 0xFF
+        val sw2 = resp[resp.size - 1].toInt() and 0xFF
+        if (ins == 0xAE) {
+            val hex = resp.aHex()
+            when {
+                hex.contains("9F270100") -> Estado.resultado(true, "Aprobada")
+                hex.contains("9F270140") -> Estado.resultado(false, "Requiere autorización en línea")
+                hex.contains("9F270180") -> Estado.resultado(false, "La tarjeta denegó")
+                else -> Estado.resultado(false, "Sin respuesta del emisor")
+            }
+        }
+        if ((ins == 0x84 || ins == 0x20) && sw1 == 0x63) {
+            Estado.resultado(false, "PIN incorrecto, quedan $sw2")
+        }
+        if (sw1 == 0x69 && sw2 == 0x83) {
+            Estado.resultado(false, "Tarjeta bloqueada")
         }
     }
 
@@ -161,6 +185,7 @@ class TunelServicio : Service() {
                 transporte = nuevo
                 ultimoUso = 0L
                 Estado.log("tarjeta lista")
+                Estado.estado("", "Tarjeta lista", Estado.NEGRO)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -177,6 +202,7 @@ class TunelServicio : Service() {
         try { t.end() } catch (_: Exception) {}
         try { t.close() } catch (_: Exception) {}
         Estado.log("tarjeta fuera")
+        Estado.estado("", "Esperando tarjeta", Estado.GRIS)
     }
 
     private fun elegir(lista: List<UsbDevice>): UsbDevice? {
