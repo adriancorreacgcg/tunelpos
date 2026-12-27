@@ -90,7 +90,7 @@ class TunelServicio : Service() {
             val r = try {
                 t.transmit(cmd)
             } catch (e: Exception) {
-                delay(50)
+                delay(60)
                 t.transmit(cmd)
             }
             if (r.size < 2) return r
@@ -102,13 +102,13 @@ class TunelServicio : Service() {
                     val corregido = if (cmd.isEmpty()) cmd else cmd.copyOf()
                     if (corregido.isNotEmpty()) corregido[corregido.size - 1] = sw2.toByte()
                     cmd = corregido
-                    delay(10)
+                    delay(12)
                     Estado.log("  le corregido $sw2")
                 }
                 0x61, 0x68 -> {
                     datos = datos + cuerpo
                     cmd = byteArrayOf(0x00, 0xC0.toByte(), 0x00, 0x00, sw2.toByte())
-                    delay(10)
+                    delay(12)
                     Estado.log("  get response $sw2")
                 }
                 else -> return datos + r
@@ -131,7 +131,9 @@ class TunelServicio : Service() {
             try {
                 val actual = transporte
                 if (actual != null) {
-                    if (!actual.cardPresent()) {
+                    if (System.currentTimeMillis() - ultimoUso < 2500) {
+                        delay(200)
+                    } else if (!actual.cardPresent()) {
                         cerrar()
                     } else {
                         delay(250)
@@ -163,8 +165,8 @@ class TunelServicio : Service() {
                 throw e
             } catch (e: Exception) {
                 Estado.log("lector: ${e.message}")
-                cerrar()
-                delay(700)
+                if (System.currentTimeMillis() - ultimoUso > 1500) cerrar()
+                delay(400)
             }
         }
     }
