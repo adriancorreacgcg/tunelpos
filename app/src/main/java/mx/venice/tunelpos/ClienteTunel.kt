@@ -58,13 +58,19 @@ class ClienteTunel(
                     val hex = linea.substring(2).trim()
                     Estado.log(">> $hex")
                     val apdu = hex.aBytes()
-                    val respuesta = try {
+                    val crudo = try {
                         transmitir(apdu)
                     } catch (e: Exception) {
                         Estado.log("tarjeta: ${e.message}")
                         byteArrayOf(0x6F, 0x00)
                     }
-                    val texto = respuesta.aHex()
+                    val ordenado = if (crudo.size >= 2) {
+                        crudo.copyOfRange(crudo.size - 2, crudo.size) +
+                            crudo.copyOfRange(0, crudo.size - 2)
+                    } else {
+                        crudo
+                    }
+                    val texto = ordenado.aHex()
                     Estado.log("<< $texto")
                     mandar(texto)
                 }
