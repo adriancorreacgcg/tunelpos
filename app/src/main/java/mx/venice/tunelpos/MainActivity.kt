@@ -16,7 +16,6 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -29,7 +28,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var log: TextView
     private lateinit var scroll: ScrollView
     private lateinit var adapter: ArrayAdapter<String>
+    private lateinit var simbolo: TextView
+    private lateinit var motivo: TextView
+    private lateinit var centro: LinearLayout
+    private lateinit var panel: LinearLayout
     private val tokens = mutableListOf<String>()
+    private var toques = 0
+    private var ultimoToque = 0L
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
@@ -45,6 +50,10 @@ class MainActivity : AppCompatActivity() {
         val lista = findViewById<ListView>(R.id.lista)
         log = findViewById(R.id.log)
         scroll = findViewById(R.id.scroll)
+        simbolo = findViewById(R.id.simbolo)
+        motivo = findViewById(R.id.motivo)
+        centro = findViewById(R.id.centro)
+        panel = findViewById(R.id.panel)
 
         adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, ArrayList<String>())
         lista.adapter = adapter
@@ -52,7 +61,7 @@ class MainActivity : AppCompatActivity() {
         lista.setOnItemClickListener { _, _, pos, _ ->
             val token = tokens.getOrNull(pos) ?: return@setOnItemClickListener
             prefs.token = token
-            Estado.log("elegida: ${prefs.nombreDe(token)}")
+            Estado.log("elegida: Tarjeta ${pos + 1}")
             reiniciar()
         }
 
@@ -63,10 +72,20 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.parar).setOnClickListener {
             stopService(Intent(this, TunelServicio::class.java))
-            Estado.log("detenido")
+            Estado.estado("", "Detenido", Estado.GRIS)
         }
 
-        findViewById<Button>(R.id.servidor).setOnClickListener { dialogoServidor() }
+        findViewById<Button>(R.id.guardar).setOnClickListener { guardarServidor() }
+
+        findViewById<TextView>(R.id.titulo).setOnClickListener {
+            val ahora = System.currentTimeMillis()
+            if (ahora - ultimoToque > 4000) toques = 0
+            ultimoToque = ahora
+            if (++toques >= 10) {
+                toques = 0
+                alternarPanel()
+            }
+        }
 
         Estado.escucha = { linea ->
             runOnUiThread {
@@ -79,41 +98,44 @@ class MainActivity : AppCompatActivity() {
                 tokens.clear()
                 tokens.addAll(nueva)
                 adapter.clear()
-                nueva.forEach { adapter.add(prefs.nombreDe(it)) }
+                nueva.indices.forEach { adapter.add("Tarjeta ${it + 1}") }
                 adapter.notifyDataSetChanged()
             }
         }
+        Estado.escuchaEstado = { sim, tex, color ->
+            runOnUiThread {
+                simbolo.text = sim
+                simbolo.setTextColor(color)
+                motivo.text = tex
+                motivo.setTextColor(color)
+            }
+        }
+
         Estado.historial().forEach { log.append(it + "\n") }
-        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        cargarServidor()
+        Estado.estado("", "Esperando tarjeta", Estado.GRIS)
     }
 
-    private fun dialogoServidor() {
-        val vista = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 16, 48, 0)
-        }
-        val host = EditText(this).apply { setText(prefs.host); hint = "servidor" }
-        val puerto = EditText(this).apply {
-            setText(prefs.puerto.toString())
-            hint = "puerto"
-            inputType = InputType.TYPE_CLASS_NUMBER
-        }
-        val clave = EditText(this).apply { setText(prefs.clave); hint = "clave" }
-        vista.addView(host)
-        vista.addView(puerto)
-        vista.addView(clave)
+    private fun alternarPanel() {
+        val visible = panel.visibility != View.VISIBLE
+        panel.visibility = if (visible) View.VISIBLE else View.GONE
+        val lp = centro.layoutParams as LinearLayout.LayoutParams
+        lp.weight = if (visible) 0f else 1f
+        centro.layoutParams = lp
+        if (visible) scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
 
-        AlertDialog.Builder(this)
-            .setTitle("Servidor")
-            .setView(vista)
-            .setPositiveButton("Guardar") { _, _ ->
-                prefs.host = host.text.toString().trim()
-                prefs.puerto = puerto.text.toString().trim().toIntOrNull() ?: 44301
-                prefs.clave = clave.text.toString().trim()
-                Estado.log("servidor: ${prefs.host}:${prefs.puerto}")
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+    private fun cargarServidor() {
+        findViewById<EditText>(R.id.host).setText(prefs.host)
+        findViewById<EditText>(R.id.puerto).setText(prefs.puerto.toString())
+        findViewById<EditText>(R.id.clave).setText(prefs.clave)
+    }
+
+    private fun guardarServidor() {
+        prefs.host = findViewById<EditText>(R.id.host).text.toString().trim()
+        prefs.puerto = findViewById<EditText>(R.id.puerto).text.toString().trim().toIntOrNull() ?: 44301
+        prefs.clave = findViewById<EditText>(R.id.clave).text.toString().trim()
+        Estado.log("servidor: ${prefs.host}:${prefs.puerto}")
     }
 
     private fun arrancar() {
@@ -135,6 +157,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         Estado.escucha = null
         Estado.escuchaTokens = null
+        Estado.escuchaEstado = null
         super.onDestroy()
     }
 }
