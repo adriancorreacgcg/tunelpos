@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.InputType
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -32,6 +31,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var motivo: TextView
     private lateinit var centro: LinearLayout
     private lateinit var panel: LinearLayout
+    private lateinit var titulo: TextView
     private val tokens = mutableListOf<String>()
     private var toques = 0
     private var ultimoToque = 0L
@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         motivo = findViewById(R.id.motivo)
         centro = findViewById(R.id.centro)
         panel = findViewById(R.id.panel)
+        titulo = findViewById(R.id.titulo)
 
         adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, ArrayList<String>())
         lista.adapter = adapter
@@ -77,15 +78,11 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.guardar).setOnClickListener { guardarServidor() }
 
-        findViewById<TextView>(R.id.titulo).setOnClickListener {
-            val ahora = System.currentTimeMillis()
-            if (ahora - ultimoToque > 4000) toques = 0
-            ultimoToque = ahora
-            if (++toques >= 10) {
-                toques = 0
-                alternarPanel()
-            }
-        }
+        val toque = View.OnClickListener { toqueOculto() }
+        centro.setOnClickListener(toque)
+        simbolo.setOnClickListener(toque)
+        motivo.setOnClickListener(toque)
+        titulo.setOnClickListener(toque)
 
         Estado.escucha = { linea ->
             runOnUiThread {
@@ -114,6 +111,26 @@ class MainActivity : AppCompatActivity() {
         Estado.historial().forEach { log.append(it + "\n") }
         cargarServidor()
         Estado.estado("", "Esperando tarjeta", Estado.GRIS)
+    }
+
+    private fun toqueOculto() {
+        val ahora = System.currentTimeMillis()
+        if (ahora - ultimoToque > 4000) toques = 0
+        ultimoToque = ahora
+        toques++
+        if (toques >= 10) {
+            toques = 0
+            titulo.text = "Tarjetas en línea"
+            alternarPanel()
+            return
+        }
+        titulo.text = "Tarjetas en línea ($toques)"
+        titulo.postDelayed({
+            if (System.currentTimeMillis() - ultimoToque >= 3900) {
+                toques = 0
+                titulo.text = "Tarjetas en línea"
+            }
+        }, 4000)
     }
 
     private fun alternarPanel() {
