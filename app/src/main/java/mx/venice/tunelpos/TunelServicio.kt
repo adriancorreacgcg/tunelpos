@@ -60,7 +60,7 @@ class TunelServicio : Service() {
                     Estado.log("tarjeta reiniciada")
                 }
                 ultimoUso = System.currentTimeMillis()
-                t.transmit(apdu)
+                transmitirProtocolo(t, apdu)
             }
             cliente = cli
             try {
@@ -72,6 +72,34 @@ class TunelServicio : Service() {
             }
             cliente = null
             if (alcance.isActive) delay(300)
+        }
+    }
+
+    private fun transmitirProtocolo(t: UsbCcidTransport, apdu: ByteArray): ByteArray {
+        var datos = ByteArray(0)
+        var cmd = apdu
+        var vueltas = 0
+        while (true) {
+            if (++vueltas > 10) return datos + byteArrayOf(0x6F, 0x00)
+            val r = t.transmit(cmd)
+            if (r.size < 2) return r
+            val sw1 = r[r.size - 2].toInt() and 0xFF
+            val sw2 = r[r.size - 1].toInt() and 0xFF
+            val cuerpo = r.copyOfRange(0, r.size - 2)
+            when (sw1) {
+                0x6C -> {
+                    val corregido = if (cmd.isEmpty()) cmd else cmd.copyOf()
+                    if (corregido.isNotEmpty()) corregido[corregido.size - 1] = sw2.toByte()
+                    cmd = corregido
+                    Estado.log("  le corregido $sw2")
+                }
+                0x61, 0x68 -> {
+                    datos = datos + cuerpo
+                    cmd = byteArrayOf(0x00, 0xC0.toByte(), 0x00, 0x00, sw2.toByte())
+                    Estado.log("  get response $sw2")
+                }
+                else -> return datos + r
+            }
         }
     }
 
