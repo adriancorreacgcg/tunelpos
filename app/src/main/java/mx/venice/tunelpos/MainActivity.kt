@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var centro: LinearLayout
     private lateinit var panel: LinearLayout
     private lateinit var titulo: TextView
+    private lateinit var lista: ListView
     private val tokens = mutableListOf<String>()
     private var toques = 0
     private var ultimoToque = 0L
@@ -47,7 +48,7 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        val lista = findViewById<ListView>(R.id.lista)
+        lista = findViewById(R.id.lista)
         log = findViewById(R.id.log)
         scroll = findViewById(R.id.scroll)
         simbolo = findViewById(R.id.simbolo)
@@ -56,13 +57,16 @@ class MainActivity : AppCompatActivity() {
         panel = findViewById(R.id.panel)
         titulo = findViewById(R.id.titulo)
 
-        adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, ArrayList<String>())
+        lista.choiceMode = ListView.CHOICE_MODE_SINGLE
+        adapter = ArrayAdapter(this, R.layout.item, ArrayList<String>())
         lista.adapter = adapter
 
         lista.setOnItemClickListener { _, _, pos, _ ->
             val token = tokens.getOrNull(pos) ?: return@setOnItemClickListener
             prefs.token = token
-            Estado.log("elegida: Tarjeta ${pos + 1}")
+            lista.setItemChecked(pos, true)
+            Estado.log("elegida: Tarjeta Remota ${pos + 1}")
+            Estado.estado("", "Tarjeta Remota ${pos + 1} seleccionada", Estado.NEGRO)
             reiniciar()
         }
 
@@ -95,8 +99,13 @@ class MainActivity : AppCompatActivity() {
                 tokens.clear()
                 tokens.addAll(nueva)
                 adapter.clear()
-                nueva.indices.forEach { adapter.add("Tarjeta ${it + 1}") }
+                nueva.indices.forEach { adapter.add("Tarjeta Remota ${it + 1}") }
                 adapter.notifyDataSetChanged()
+                val guardada = prefs.token
+                if (guardada != null) {
+                    val pos = nueva.indexOf(guardada)
+                    if (pos >= 0) lista.setItemChecked(pos, true)
+                }
             }
         }
         Estado.escuchaEstado = { sim, tex, color ->
@@ -120,15 +129,15 @@ class MainActivity : AppCompatActivity() {
         toques++
         if (toques >= 10) {
             toques = 0
-            titulo.text = "Tarjetas en línea"
+            titulo.text = "Tarjetas remotas en línea"
             alternarPanel()
             return
         }
-        titulo.text = "Tarjetas en línea ($toques)"
+        titulo.text = "Tarjetas remotas en línea ($toques)"
         titulo.postDelayed({
             if (System.currentTimeMillis() - ultimoToque >= 3900) {
                 toques = 0
-                titulo.text = "Tarjetas en línea"
+                titulo.text = "Tarjetas remotas en línea"
             }
         }, 4000)
     }
@@ -153,6 +162,7 @@ class MainActivity : AppCompatActivity() {
         prefs.puerto = findViewById<EditText>(R.id.puerto).text.toString().trim().toIntOrNull() ?: 44301
         prefs.clave = findViewById<EditText>(R.id.clave).text.toString().trim()
         Estado.log("servidor: ${prefs.host}:${prefs.puerto}")
+        Estado.estado("", "Servidor guardado", Estado.GRIS)
     }
 
     private fun arrancar() {
