@@ -62,6 +62,7 @@ class TunelServicio : Service() {
                     Estado.log("tarjeta reiniciada")
                 }
                 ultimoUso = System.currentTimeMillis()
+                delay(10)
                 transmitirProtocolo(t, apdu)
             }
             cliente = cli
@@ -77,7 +78,7 @@ class TunelServicio : Service() {
         }
     }
 
-    private fun transmitirProtocolo(t: UsbCcidTransport, original: ByteArray): ByteArray {
+    private suspend fun transmitirProtocolo(t: UsbCcidTransport, original: ByteArray): ByteArray {
         var cmd = original
         if (cmd.size >= 5 && cmd[4].toInt() > 0 && cmd.size == 5 + cmd[4].toInt()) {
             cmd = cmd + byteArrayOf(0x00)
@@ -86,7 +87,12 @@ class TunelServicio : Service() {
         var vueltas = 0
         while (true) {
             if (++vueltas > 10) return datos + byteArrayOf(0x6F, 0x00)
-            val r = t.transmit(cmd)
+            val r = try {
+                t.transmit(cmd)
+            } catch (e: Exception) {
+                delay(50)
+                t.transmit(cmd)
+            }
             if (r.size < 2) return r
             val sw1 = r[r.size - 2].toInt() and 0xFF
             val sw2 = r[r.size - 1].toInt() and 0xFF
@@ -96,11 +102,13 @@ class TunelServicio : Service() {
                     val corregido = if (cmd.isEmpty()) cmd else cmd.copyOf()
                     if (corregido.isNotEmpty()) corregido[corregido.size - 1] = sw2.toByte()
                     cmd = corregido
+                    delay(10)
                     Estado.log("  le corregido $sw2")
                 }
                 0x61, 0x68 -> {
                     datos = datos + cuerpo
                     cmd = byteArrayOf(0x00, 0xC0.toByte(), 0x00, 0x00, sw2.toByte())
+                    delay(10)
                     Estado.log("  get response $sw2")
                 }
                 else -> return datos + r
