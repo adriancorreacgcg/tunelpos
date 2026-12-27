@@ -28,7 +28,7 @@
 
     <TextView android:id="@+id/titulo" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:paddingTop="4dp"
-        android:text="Tarjetas en línea" android:textSize="12sp" />
+        android:text="Tarjetas remotas en línea" android:textSize="12sp" />
 
     <ListView android:id="@+id/lista" android:layout_width="match_parent"
         android:layout_height="80dp" />
