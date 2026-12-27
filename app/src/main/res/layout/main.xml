@@ -11,21 +11,52 @@
             android:layout_height="wrap_content" android:text="Conectar" />
         <Button android:id="@+id/parar" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" android:text="Parar" />
-        <Button android:id="@+id/servidor" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="Servidor" />
     </LinearLayout>
 
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Tarjetas en línea (toca para elegir)" android:textSize="12sp"
-        android:paddingTop="6dp" />
+    <LinearLayout android:id="@+id/centro" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical"
+        android:gravity="center" android:padding="8dp">
+
+        <TextView android:id="@+id/simbolo" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="center"
+            android:textSize="64sp" />
+
+        <TextView android:id="@+id/motivo" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="center"
+            android:textSize="17sp" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/titulo" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:paddingTop="4dp"
+        android:text="Tarjetas en línea" android:textSize="12sp" />
 
     <ListView android:id="@+id/lista" android:layout_width="match_parent"
-        android:layout_height="96dp" />
+        android:layout_height="80dp" />
 
-    <ScrollView android:id="@+id/scroll" android:layout_width="match_parent"
-        android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
-        <TextView android:id="@+id/log" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:textSize="9sp"
-            android:typeface="monospace" />
-    </ScrollView>
+    <LinearLayout android:id="@+id/panel" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="vertical" android:visibility="gone">
+
+        <EditText android:id="@+id/host" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="servidor" android:textSize="12sp" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <EditText android:id="@+id/puerto" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:hint="puerto"
+                android:inputType="number" android:textSize="12sp" />
+            <EditText android:id="@+id/clave" android:layout_width="0dp" android:layout_weight="2"
+                android:layout_height="wrap_content" android:hint="clave" android:textSize="10sp" />
+        </LinearLayout>
+
+        <Button android:id="@+id/guardar" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Guardar servidor" />
+
+        <ScrollView android:id="@+id/scroll" android:layout_width="match_parent"
+            android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+            <TextView android:id="@+id/log" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:textSize="9sp"
+                android:typeface="monospace" />
+        </ScrollView>
+    </LinearLayout>
 </LinearLayout>
