@@ -75,9 +75,12 @@ class TunelServicio : Service() {
         }
     }
 
-    private fun transmitirProtocolo(t: UsbCcidTransport, apdu: ByteArray): ByteArray {
+    private fun transmitirProtocolo(t: UsbCcidTransport, original: ByteArray): ByteArray {
+        var cmd = original
+        if (cmd.size >= 5 && cmd[4].toInt() > 0 && cmd.size == 5 + cmd[4].toInt()) {
+            cmd = cmd + byteArrayOf(0x00)
+        }
         var datos = ByteArray(0)
-        var cmd = apdu
         var vueltas = 0
         while (true) {
             if (++vueltas > 10) return datos + byteArrayOf(0x6F, 0x00)
