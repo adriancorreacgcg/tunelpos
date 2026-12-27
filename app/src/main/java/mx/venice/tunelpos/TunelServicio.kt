@@ -35,6 +35,7 @@ class TunelServicio : Service() {
     private val candado = Mutex()
     @Volatile private var transporte: UsbCcidTransport? = null
     @Volatile private var ultimoUso = 0L
+    @Volatile private var ultimoChequeo = 0L
     @Volatile private var fallos = 0
 
     override fun onBind(i: Intent?): IBinder? = null
@@ -81,14 +82,34 @@ class TunelServicio : Service() {
             if (ins == 0xA4 && System.currentTimeMillis() - ultimoUso > 2000) {
                 try { t.end() } catch (_: Exception) {}
                 try { t.begin() } catch (_: Exception) {}
-                delay(60)
+                delay(20)
                 Estado.log("tarjeta reiniciada")
             }
             ultimoUso = System.currentTimeMillis()
-            delay(10)
+            delay(2)
             val r = transmitirProtocolo(t, apdu)
             revisar(apdu, r)
             r
+        }
+    }
+
+    private suspend fun mantenerDespierta(t: UsbCcidTransport) {
+        candado.withLock {
+            if (transporte !== t) return@withLock
+            if (System.currentTimeMillis() - ultimoUso < 1200) return@withLock
+            val r = try {
+                t.transmit(byteArrayOf(0x00, 0xB0.toByte(), 0x00, 0x00, 0x00))
+            } catch (_: Exception) {
+                byteArrayOf(0x6F, 0x00)
+            }
+            val sw1 = if (r.size >= 2) r[r.size - 2].toInt() and 0xFF else 0x6F
+            if (sw1 == 0x6A) {
+                try { t.end() } catch (_: Exception) {}
+                try { t.begin() } catch (_: Exception) {}
+                delay(20)
+                Estado.log("tarjeta despertada")
+            }
+            ultimoUso = System.currentTimeMillis()
         }
     }
 
@@ -141,7 +162,7 @@ class TunelServicio : Service() {
             val r = try {
                 t.transmit(cmd)
             } catch (e: Exception) {
-                delay(60)
+                delay(20)
                 t.transmit(cmd)
             }
             if (r.size < 2) return r
@@ -153,13 +174,13 @@ class TunelServicio : Service() {
                     val corregido = if (cmd.isEmpty()) cmd else cmd.copyOf()
                     if (corregido.isNotEmpty()) corregido[corregido.size - 1] = sw2.toByte()
                     cmd = corregido
-                    delay(12)
+                    delay(5)
                     Estado.log("  le corregido $sw2")
                 }
                 0x61, 0x68 -> {
                     datos = datos + cuerpo
                     cmd = byteArrayOf(0x00, 0xC0.toByte(), 0x00, 0x00, sw2.toByte())
-                    delay(12)
+                    delay(5)
                     Estado.log("  get response $sw2")
                 }
                 else -> return datos + r
@@ -210,6 +231,7 @@ class TunelServicio : Service() {
                     nuevo.begin()
                     transporte = nuevo
                     ultimoUso = 0L
+                    ultimoChequeo = System.currentTimeMillis()
                 }
                 adentro = true
                 Estado.log("tarjeta lista")
@@ -230,11 +252,15 @@ class TunelServicio : Service() {
             try {
                 val actual = transporte
                 if (actual != null) {
-                    if (System.currentTimeMillis() - ultimoUso > 2500) {
-                        if (!siguePuesta(actual)) cerrar() else delay(250)
-                    } else {
-                        delay(200)
+                    val ahora = System.currentTimeMillis()
+                    if (ahora - ultimoChequeo > 2000) {
+                        ultimoChequeo = ahora
+                        if (!siguePuesta(actual)) {
+                            cerrar()
+                            continue
+                        }
                     }
+                    if (ahora - ultimoUso > 1200) mantenerDespierta(actual) else delay(120)
                     continue
                 }
                 val dev = elegir(readers.attached())
