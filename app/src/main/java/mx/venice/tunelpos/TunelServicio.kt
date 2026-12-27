@@ -53,10 +53,12 @@ class TunelServicio : Service() {
         while (alcance.isActive) {
             val cli = ClienteTunel(prefs.host, prefs.puerto, prefs.clave, prefs.token) { apdu ->
                 val t = esperarTransporte(4000) ?: throw IllegalStateException("sin tarjeta")
+                val ins = if (apdu.size >= 2) apdu[1].toInt() and 0xFF else 0
                 val pausa = System.currentTimeMillis() - ultimoUso
-                if (pausa > 2000) {
+                if (ins == 0xA4 && pausa > 2000) {
                     try { t.end() } catch (_: Exception) {}
                     try { t.begin() } catch (_: Exception) {}
+                    delay(60)
                     Estado.log("tarjeta reiniciada")
                 }
                 ultimoUso = System.currentTimeMillis()
